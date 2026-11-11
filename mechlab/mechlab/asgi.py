@@ -16,6 +16,8 @@ from django.conf import settings  # noqa: E402 - settings are configured by get_
 if settings.SERVE_STATIC:
     from django.contrib.staticfiles.handlers import ASGIStaticFilesHandler  # noqa: E402
 
+import utils.transport
+import utils.session
     # Daphne serves no static files itself, which left Django admin unstyled in production.
     http_application = ASGIStaticFilesHandler(http_application)
 
