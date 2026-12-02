@@ -307,9 +307,9 @@ Replace the single-score data model with records that describe real learning.
 
 ## Phase 7 — WebXR and immersive mode (P1)
 
-- [ ] Add WebXR capability detection without hiding the desktop experience.
-- [ ] Add a deliberate “Enter VR” action and clean session exit.
-- [ ] Use the WebXR animation loop and headset-provided camera.
+- [x] Add WebXR capability detection without hiding the desktop experience.
+- [x] Add a deliberate “Enter VR” action and clean session exit.
+- [x] Use the WebXR animation loop and headset-provided camera.
 - [ ] Add left- and right-controller input.
 - [ ] Add ray, direct-grab, and two-handed interaction patterns as required.
 - [ ] Add hand tracking only where it improves the procedure.
