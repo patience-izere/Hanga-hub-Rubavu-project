@@ -22,6 +22,7 @@ import { cue, setSoundEnabled, soundEnabled } from "../../procedure/sensory";
 import { useLocale } from "../../i18n/LocaleProvider";
 import type { MessageKey } from "../../i18n/messages";
 import { ScenePlayer, type SceneEffect } from "./ScenePlayer";
+import type { VrCard } from "./vr/VrStage";
 import "../../styles/workspace.css";
 
 export type ActionSource = "scene" | "accessible-controls" | "camera-ar";
@@ -197,6 +198,45 @@ export function ProcedureWorkspace({
     </div>
   );
 
+  // Inside a headset the page is out of sight, so the scene carries the same card.
+  const vrCardValue: VrCard = {
+    ...(done
+      ? { heading: t("ws.allDone"), title: t("ws.readyToFinish"), body: t("ws.readyText") }
+      : prompted && currentStep
+        ? {
+            heading: currentStep.safety_critical
+              ? `${t("ws.stepOf", { n: currentStep.order, total: steps.length })} · ${t("ws.safetyStep")}`
+              : t("ws.stepOf", { n: currentStep.order, total: steps.length }),
+            title: currentStep.title,
+            body: currentStep.instruction,
+            hazards: currentStep.hazards?.map((hazard) => `${hazard.title}. ${hazard.mitigation}`),
+          }
+        : free
+          ? {
+              heading: t("ws.stillToFind", { n: steps.length - completedCodes.length }),
+              title: currentStep?.instruction ?? t("ws.lookAround"),
+              body: t("ws.freeText"),
+            }
+          : {
+              heading: t("ws.noGuidance"),
+              title: t("ws.noGuidanceTitle"),
+              body: t("ws.noGuidanceText"),
+            }),
+    feedback: feedback ? { correct: feedback.correct, text: feedback.message } : null,
+    options: done
+      ? []
+      : options
+          .filter((option) => !sceneOffers(activeScene, option.action_code))
+          .map((option) => ({
+            action_code: option.action_code,
+            label: option.label,
+            done: !prompted && doneActions.has(option.action_code),
+          })),
+  };
+  // Keyed by content: the card is repainted in the headset only when its words change.
+  const vrCardKey = JSON.stringify(vrCardValue);
+  const vrCard = useMemo<VrCard>(() => JSON.parse(vrCardKey) as VrCard, [vrCardKey]);
+
   const customStage = renderStage?.(mode) ?? null;
 
   return (
@@ -312,6 +352,7 @@ export function ProcedureWorkspace({
                 disabled={busy}
                 onAction={(action) => onAction(action, "scene")}
                 effect={sceneEffect}
+                vrCard={vrCard}
               />
             ) : (
               <div className="ws-simple" role="region" aria-label="Accessible lesson">

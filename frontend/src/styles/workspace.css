@@ -284,6 +284,39 @@
   font-size: 1.05rem;
   cursor: pointer;
 }
+/* Shown only when a headset is available; the scene itself is drawn in the headset. */
+.scene-vr {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.scene-vr-button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid #7fd8ff;
+  border-radius: 10px;
+  background: rgba(13, 22, 28, 0.88);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.scene-vr-note {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  max-width: min(320px, calc(100% - 20px));
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(13, 22, 28, 0.9);
+  color: #ffe1a8;
+  font-size: 0.82rem;
+}
+.scene-vr + .scene-vr-note {
+  top: 58px;
+}
+.scene-vr-button:focus-visible,
 .scene-view-controls button:focus-visible,
 .ws-option:focus-visible,
 .ws-icon-button:focus-visible,

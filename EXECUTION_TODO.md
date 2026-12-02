@@ -270,8 +270,8 @@ This is the ordered implementation checklist for continuing OPedu in one uninter
 ## Batch 9 — WebXR extension after desktop acceptance (P1)
 
 - [ ] Add WebXR capability detection while preserving desktop mode.
-- [ ] Add explicit Enter VR and Exit VR actions.
-- [ ] Use the WebXR animation loop and headset-provided camera.
+- [x] Add explicit Enter VR and Exit VR actions.
+- [x] Use the WebXR animation loop and headset-provided camera.
 - [ ] Add left/right controller rays and direct interaction.
 - [ ] Add grab, two-handed, and hand-tracking interactions only where the procedure requires them.
 - [ ] Add floor reference, recentering, seated mode, safe boundaries, teleportation, snap turning, and reduced-motion settings.

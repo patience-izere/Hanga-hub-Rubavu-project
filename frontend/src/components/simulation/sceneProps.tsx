@@ -16,6 +16,9 @@ import { createContext, useContext, useRef, useState, type ReactNode } from "rea
 import type { Group } from "three";
 
 import type { PropState, Reading } from "../../procedure/scene";
+import { textOf } from "./vr/textTexture";
+import { useVrPresenting } from "./vr/vrContext";
+import { VrLabel } from "./vr/VrStage";
 
 export type Vec3 = [number, number, number];
 
@@ -64,6 +67,9 @@ export function Tag({
   position?: Vec3;
   tone?: "plain" | "name" | "good" | "bad" | "display" | "chart";
 }) {
+  // Page overlays are not drawn inside a headset, so there the label is painted into the scene.
+  const inVr = useVrPresenting();
+  if (inVr) return <VrLabel text={textOf(children)} position={position} tone={tone} />;
   return (
     <Html center position={position} zIndexRange={[20, 0]} className={`scene-tag is-${tone}`}>
       {children}
