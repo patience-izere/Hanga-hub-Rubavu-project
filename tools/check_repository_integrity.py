@@ -37,13 +37,23 @@ CODE_SUFFIXES = {
 VENDOR_PREFIXES = ("mechlab/staticfiles/",)
 SKIPPED_NAMES = {"package-lock.json"}
 
-# Code pushed off-screen by a long run of spaces or tabs on the same line.
-PADDED_CODE = re.compile(r"[ \t]{200,}\S")
+# Code pushed off-screen by a run of whitespace on the same line. The December 2026 payload used
+# exactly 199 spaces to slip under an earlier 200-space threshold, so the rule is deliberately
+# far stricter: 40 or more whitespace characters of any kind (not only spaces and tabs) between
+# code, or 200 before the first code on a line. Nothing hand-written in this repository comes
+# close. `gap` is the whitespace itself, so the cleanup tool can cut the line there.
+PADDED_CODE = re.compile(r"(?P<gap>(?<=\S)[^\S\r\n]{40,}|^[^\S\r\n]{200,})\S")
 OBFUSCATION_MARKERS = re.compile(
     r"global\[['\"]!['\"]\]|\b_0x[0-9a-f]{4,}\b"
     # The string-array decoder javascript-obfuscator emits: parseInt(...)/(-0x..+..)
     r"|-parseFloat\(\w+\(0x[0-9a-f]+\)\)\s*/\s*\("
+    # Its hex-arithmetic index maths, as in the December 2026 payload: parseInt of a hex literal,
+    # or three or more hex literals chained by * and +.
+    r"|parseInt\(\s*-?0x[0-9a-f]+\s*\)|(?:-?0x[0-9a-f]+\s*[*+]\s*){3,}",
+    re.IGNORECASE,
 )
+# Hand-written source never needs a line this long; payloads are tens of thousands of characters.
+LONG_LINE = 1500
 AUTO_RUN_TASK = re.compile(r"[\"']runOn[\"']\s*:\s*[\"']folderOpen[\"']")
 
 FONT_SIGNATURES = {
@@ -79,6 +89,8 @@ def text_problems(name: str, text: str) -> list[str]:
             problems.append(f"line {number}: code hidden after long whitespace padding")
         if OBFUSCATION_MARKERS.search(line):
             problems.append(f"line {number}: obfuscated JavaScript marker")
+        if len(line) > LONG_LINE:
+            problems.append(f"line {number}: {len(line)} characters long, a sign of hidden code")
     if name.startswith(".vscode/") and AUTO_RUN_TASK.search(text):
         problems.append("editor task runs automatically when the folder is opened")
     return problems

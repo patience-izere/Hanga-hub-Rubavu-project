@@ -39,11 +39,15 @@ def npm(*arguments: str) -> None:
 def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit(
-            "Usage: python tools/project.py <dev|migrate|seed|validate-assets|lint|format|test|build|check|api-generate>"
+            "Usage: python tools/project.py <dev|migrate|seed|validate-assets|lint|format|test|build|check|api-generate|hooks>"
         )
 
     task = sys.argv[1]
-    if task == "dev":
+    if task == "hooks":
+        # Once per clone: remove injected code as soon as it is pulled, and refuse to commit it.
+        run("git", "config", "core.hooksPath", ".githooks")
+        print("Git hooks enabled: injected code is cleaned on pull and blocked on commit and push.")
+    elif task == "dev":
         run("docker", "compose", "up", "--build")
     elif task == "migrate":
         backend("migrate")
