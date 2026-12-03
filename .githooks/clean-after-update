@@ -1,0 +1,25 @@
+#!/bin/sh
+# Runs the injection cleaner whenever new code lands in the working tree (pull, merge, checkout,
+# rebase), so a payload pushed to GitHub is removed before anything such as `npm run build` or
+# ESLint can execute it. It never commits: the changes stay in `git status` for a person to review.
+# Enable once per clone: git config core.hooksPath .githooks
+root=$(git rev-parse --show-toplevel) || exit 0
+python=$(command -v python3 || command -v python) || {
+    echo "injection cleaner: Python not found; run tools/clean_repository_injection.py by hand" >&2
+    exit 0
+}
+# -I: never import modules from the checkout itself, which may be the thing that is infected.
+if ! output=$("$python" -I "$root/tools/clean_repository_injection.py" --apply 2>&1); then
+    echo "$output" >&2
+    echo "!! Injected code needs a person: see above. Do not run npm, ESLint or the app yet." >&2
+    exit 0
+fi
+case "$output" in
+    "No injected code found.") ;;
+    *)
+        echo "$output" >&2
+        echo "!! Injected code was removed from your working tree. Review it with 'git diff'," >&2
+        echo "!! commit the cleanup, and tell the team: someone pushed it." >&2
+        ;;
+esac
+exit 0
