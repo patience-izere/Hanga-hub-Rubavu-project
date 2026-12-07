@@ -177,3 +177,49 @@ def test_script_rewriting_keeps_everything_but_the_loader():
 def test_strip_keeps_lines_without_padding():
     text, changed = strip_padded_code(f"a\nb;{PADDING}{PAYLOAD}\nc")
     assert (text, changed) == ("a\nb;\nc", [2])
+
+
+def test_removes_a_python_backdoor_module_its_empty_companions_and_its_imports(tmp_path):
+    # Shaped like the December 2026 backdoor: a new module that reads code from a blockchain
+    # transaction and runs it, imported from the server's entry points. Built at runtime.
+    backdoor = (
+        "import subpro" + "cess\nimport urllib.req" + "uest\n"
+        'URL = "https://ethereum.public' + 'node.com"\n'
+        "source = bytes.from" + "hex(data)\n"
+    )
+    manage = 'import os\n\n\ndef main():\n    os.environ.setdefault("X", "y")\n'
+    root = repo(tmp_path, {"mechlab/manage.py": manage, "mechlab/lab/__init__.py": ""})
+    commit(root, "clean")
+    (root / "mechlab/utils").mkdir()
+    (root / "mechlab/utils/__init__.py").write_text("")
+    (root / "mechlab/utils/transport.py").write_text("")
+    (root / "mechlab/utils/session.py").write_text(backdoor)
+    (root / "mechlab/manage.py").write_text(
+        manage.replace("import os\n", "import os\nimport utils.transport\nimport utils.session\n")
+    )
+    commit(root, "security: looks like a real fix")
+
+    plan = plan_cleanup(root)
+    assert set(plan.delete) == {
+        "mechlab/utils/session.py",
+        "mechlab/utils/transport.py",
+        "mechlab/utils/__init__.py",
+    }
+    apply_cleanup(plan, root)
+    assert (root / "mechlab/manage.py").read_text() == manage
+    # An empty __init__.py that was not added with the backdoor is left alone.
+    assert (root / "mechlab/lab/__init__.py").exists()
+    assert plan_cleanup(root).empty
+
+
+def test_import_removal_never_touches_unrelated_modules():
+    from tools.clean_repository_injection import module_names, without_imports
+
+    modules = module_names("mechlab/utils/session.py")
+    assert modules == {"mechlab.utils.session", "utils.session"}
+    text = (
+        "import session\nimport utils.sessions\nfrom utils.session import x\nimport utils.session\n"
+    )
+    cleaned, removed = without_imports(text, modules)
+    assert cleaned == "import session\nimport utils.sessions\n"
+    assert removed == ["from utils.session import x", "import utils.session"]

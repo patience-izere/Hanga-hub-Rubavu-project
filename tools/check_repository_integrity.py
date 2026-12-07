@@ -54,6 +54,23 @@ OBFUSCATION_MARKERS = re.compile(
 )
 # Hand-written source never needs a line this long; payloads are tens of thousands of characters.
 LONG_LINE = 1500
+# Whole-file signs of a loader that fetches the next stage and runs it, as in the December 2026
+# Python backdoor that read JavaScript out of an Ethereum transaction and ran it with node.
+# Each word is written with a character class so this file does not match its own rules.
+BLOCKCHAIN_LOADER = re.compile(
+    r"eth_getTransact[i]onByHash|getAddressTransact[i]ons|ethplor[e]r\.io|publicno[d]e\.com"
+    r"|trongr[i]d\.io|bsc-datase[e]d|aptosla[b]s\.com",
+    re.IGNORECASE,
+)
+DOWNLOADS = re.compile(
+    r"urll[i]b\.request|urlop[e]n\(|\breques[t]s\.(?:get|post)\(|\bhttp[s]?\.(?:get|request)\("
+    r"|\bax[i]os\b|XMLHttp[R]equest|\bfet[c]h\("
+)
+RUNS_CODE = re.compile(
+    r"\bsubproce[s]s\b|child_proce[s]s|\bev[a]l\(|(?<![.\w])ex[e]c\(|new Functi[o]n\("
+    r"|\bexecSyn[c]\(|\bspaw[n](?:Sync)?\(|os\.syst[e]m\(|os\.pop[e]n\("
+)
+FROM_HEX = re.compile(r"bytes\.fromh[e]x\(|Buffer\.fr[o]m\([^)]*['\"]hex['\"]")
 AUTO_RUN_TASK = re.compile(r"[\"']runOn[\"']\s*:\s*[\"']folderOpen[\"']")
 
 FONT_SIGNATURES = {
@@ -91,6 +108,12 @@ def text_problems(name: str, text: str) -> list[str]:
             problems.append(f"line {number}: obfuscated JavaScript marker")
         if len(line) > LONG_LINE:
             problems.append(f"line {number}: {len(line)} characters long, a sign of hidden code")
+    if BLOCKCHAIN_LOADER.search(text):
+        problems.append("reads code from a blockchain transaction")
+    if RUNS_CODE.search(text) and (DOWNLOADS.search(text) or FROM_HEX.search(text)):
+        # Nothing in this repository both downloads and runs code; keep the two in separate
+        # modules if a real need arises, so this stays a sign of a loader.
+        problems.append("downloads or decodes code and runs it")
     if name.startswith(".vscode/") and AUTO_RUN_TASK.search(text):
         problems.append("editor task runs automatically when the folder is opened")
     return problems

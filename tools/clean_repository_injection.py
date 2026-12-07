@@ -93,12 +93,18 @@ def is_clean(name: str, data: bytes) -> bool:
     return not integrity.text_problems(name, text)
 
 
+NEVER_CLEAN = "never-clean"
+"""last_clean_version's answer for a file that was infected in every commit that ever had it."""
+
+
 def last_clean_version(
     root: Path, name: str, limit: int = 200
-) -> tuple[str, str, list[str]] | None:
+) -> tuple[str, str, list[str]] | str | None:
     """The newest committed version of a file that passes the check.
 
-    Returns (commit, text, the later commits whose changes to the file are dropped), or None.
+    Returns (commit, text, the later commits whose changes to the file are dropped);
+    NEVER_CLEAN when every version in history is infected, so the file was added by the
+    injection; or None when history cannot tell.
     """
     try:
         revisions = git(root, "rev-list", f"--max-count={limit}", "HEAD", "--", name).split()
@@ -109,7 +115,7 @@ def last_clean_version(
         try:
             data = git(root, "show", f"{revision}:{name}")
         except subprocess.CalledProcessError:
-            return None  # The file did not exist before this point: no clean version.
+            continue  # This commit deleted the file; look at the versions before it.
         if is_clean(name, data):
             try:
                 return revision, data.decode("utf-8"), dropped
@@ -118,7 +124,38 @@ def last_clean_version(
         dropped.append(
             git(root, "log", "-1", "--format=%h %ad %s", "--date=short", revision).decode().strip()
         )
+    if revisions and len(revisions) < limit:
+        return NEVER_CLEAN
     return None
+
+
+def commits_adding(root: Path, name: str) -> set[str]:
+    # -m: an injected merge can add files that neither parent has, and git log hides merge diffs.
+    output = git(root, "log", "-m", "--diff-filter=A", "--format=%H", "HEAD", "--", name)
+    return set(output.decode().split())
+
+
+def module_names(name: str) -> set[str]:
+    """The dotted names a Python file can be imported by: `utils.session`, `mechlab.utils.session`."""
+    parts = list(Path(name).with_suffix("").parts)
+    if parts[-1] == "__init__":
+        parts = parts[:-1]
+    # At least two parts, so deleting `session.py` never touches an unrelated `import session`.
+    return {".".join(parts[start:]) for start in range(len(parts) - 1)}
+
+
+def without_imports(text: str, modules: set[str]) -> tuple[str, list[str]]:
+    """Drops `import x` and `from x import y` lines for modules that were deleted."""
+    if not modules:
+        return text, []
+    pattern = re.compile(
+        r"^[ \t]*(?:import|from)[ \t]+(?:"
+        + "|".join(re.escape(module) for module in sorted(modules, key=len, reverse=True))
+        + r")(?![\w.])[^\n]*(?:\r?\n|$)",
+        re.MULTILINE,
+    )
+    removed = [match.group(0).strip() for match in pattern.finditer(text)]
+    return pattern.sub("", text), removed
 
 
 def is_loader(name: str) -> bool:
@@ -228,16 +265,15 @@ def plan_cleanup(root: Path = ROOT, names: list[str] | None = None) -> Plan:
         if name.startswith(".vscode/") and integrity.AUTO_RUN_TASK.search(text):
             plan.delete[name] = "VS Code task that runs when the folder is opened"
             continue
-        padded = [
-            n for n, line in enumerate(text.splitlines(), 1) if integrity.PADDED_CODE.search(line)
-        ]
-        obfuscated = obfuscated_lines(text)
-        if not (padded or obfuscated):
+        if not integrity.text_problems(name, text):
             continue
         if is_loader(name):
             plan.delete[name] = "loader file carrying hidden code"
             continue
         restored = last_clean_version(root, name) if name in in_git else None
+        if restored == NEVER_CLEAN:
+            plan.delete[name] = "added by injected commits: no clean version ever existed"
+            continue
         if restored:
             revision, clean_text, dropped = restored
             texts[name] = clean_text
@@ -263,7 +299,34 @@ def plan_cleanup(root: Path = ROOT, names: list[str] | None = None) -> Plan:
                 "remove it by hand or restore the file from a clean commit"
             )
 
+    # Empty files the same commits added next to a deleted module, such as its `__init__.py`.
+    for name in list(plan.delete):
+        if name not in in_git or not name.endswith(".py"):
+            continue
+        added_with = commits_adding(root, name)
+        for sibling in names:
+            path = root / sibling
+            if (
+                sibling not in plan.delete
+                and sibling in in_git
+                and Path(sibling).parent == Path(name).parent
+                and path.is_file()
+                and path.stat().st_size == 0
+                and commits_adding(root, sibling) & added_with
+            ):
+                plan.delete[sibling] = f"empty file added together with {name}"
+
     deleted = set(plan.delete)
+    modules = set().union(*(module_names(name) for name in deleted if name.endswith(".py")))
+    for name, text in texts.items():
+        if name in deleted or not name.endswith(".py"):
+            continue
+        current = plan.rewrite.get(name, (text, []))
+        cleaned, removed = without_imports(current[0], modules)
+        if removed:
+            changes = [f"removed import of a deleted module: {line}" for line in removed]
+            plan.rewrite[name] = (cleaned, current[1] + changes)
+
     for name, text in texts.items():
         if Path(name).name != "package.json" or name in deleted:
             continue
