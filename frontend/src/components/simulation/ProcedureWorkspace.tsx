@@ -22,6 +22,7 @@ import { cue, setSoundEnabled, soundEnabled } from "../../procedure/sensory";
 import { useLocale } from "../../i18n/LocaleProvider";
 import type { MessageKey } from "../../i18n/messages";
 import { ScenePlayer, type SceneEffect } from "./ScenePlayer";
+import { useFullscreen } from "./useFullscreen";
 import { useVrSupport } from "./vr/useVrSession";
 import type { VrCard } from "./vr/VrStage";
 import "../../styles/workspace.css";
@@ -127,6 +128,23 @@ export function ProcedureWorkspace({
   // without one sees why it is not there.
   const vrSupport = useVrSupport(Boolean(modes));
   const [vrRequest, setVrRequest] = useState(0);
+  // Full screen takes the scene and the step card together: the card carries the instructions,
+  // hazards and feedback, so it can be folded away but never lost.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const fullscreenButtonRef = useRef<HTMLButtonElement>(null);
+  const fullscreen = useFullscreen(bodyRef);
+  const [cardHidden, setCardHidden] = useState(false);
+  const wasFull = useRef(false);
+  useEffect(() => {
+    if (fullscreen.active) {
+      wasFull.current = true;
+    } else if (wasFull.current) {
+      // Back on the page: the card shows again and focus returns to the button that was used.
+      wasFull.current = false;
+      setCardHidden(false);
+      fullscreenButtonRef.current?.focus();
+    }
+  }, [fullscreen.active]);
   const threeDAvailable = modes?.some((item) => item.mode === "desktop_3d" && item.available);
   const vrNote =
     vrSupport === "ready"
@@ -369,8 +387,48 @@ export function ProcedureWorkspace({
         </details>
       ) : null}
 
-      <div className="ws-body">
+      <div
+        ref={bodyRef}
+        className={`ws-body${fullscreen.active ? " is-full" : ""}${
+          fullscreen.state === "pinned" ? " is-pinned" : ""
+        }${fullscreen.active && cardHidden ? " is-card-hidden" : ""}`}
+      >
         <div className="ws-stage">
+          {mode !== "accessible_2d" || fullscreen.active ? (
+            <div className="ws-full-controls">
+              <button
+                ref={fullscreenButtonRef}
+                type="button"
+                aria-pressed={fullscreen.active}
+                onClick={() => void (fullscreen.active ? fullscreen.exit() : fullscreen.enter())}
+              >
+                {fullscreen.active ? t("ws.exitFullScreen") : t("ws.fullScreen")}
+              </button>
+              {fullscreen.active ? (
+                <button
+                  type="button"
+                  aria-pressed={cardHidden}
+                  onClick={() => setCardHidden((value) => !value)}
+                >
+                  {cardHidden ? t("ws.showSteps") : t("ws.hideSteps")}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          {fullscreen.active && cardHidden ? (
+            <div className="ws-full-step" role="status" aria-live="polite">
+              <span>{vrCard.heading}</span>
+              <strong>{vrCard.title}</strong>
+              {vrCard.hazards?.map((hazard) => (
+                <em key={hazard}>⚠ {hazard}</em>
+              ))}
+              {vrCard.feedback?.text ? (
+                <b className={vrCard.feedback.correct ? "is-correct" : "is-incorrect"}>
+                  {vrCard.feedback.text}
+                </b>
+              ) : null}
+            </div>
+          ) : null}
           {customStage ??
             (usesScene ? (
               <ScenePlayer

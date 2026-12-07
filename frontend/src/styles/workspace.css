@@ -647,3 +647,118 @@
 .ar-bench-3d .scene-player {
   height: 100%;
 }
+
+/* Full screen: the workshop and its step card fill the screen; the card can be folded away. */
+.ws-full-controls {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  display: flex;
+  gap: 6px;
+}
+.ws-full-controls button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  background: rgba(13, 22, 28, 0.88);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ws-full-controls button:focus-visible {
+  outline: 3px solid var(--lime);
+  outline-offset: 2px;
+}
+.ws-body.is-full {
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  padding: 10px;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  overflow: hidden;
+  background: var(--sand, #f4f1e8);
+}
+/* Where the browser keeps full screen for video only (Safari on iPhone), cover the window. */
+.ws-body.is-pinned {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+.ws-body.is-full .ws-stage {
+  position: relative;
+  top: auto;
+  height: 100%;
+  min-height: 0;
+}
+.ws-body.is-full .ws-stage > .scene-player,
+.ws-body.is-full .simulation-canvas-container,
+.ws-body.is-full .simulation-canvas,
+.ws-body.is-full .camera-ar,
+.ws-body.is-full .markerless-ar {
+  height: 100%;
+  min-height: 0;
+}
+.ws-body.is-full .ws-card {
+  align-content: start;
+  min-height: 0;
+  max-height: 100%;
+  overflow: auto;
+}
+.ws-body.is-full.is-card-hidden {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ws-body.is-card-hidden .ws-card {
+  display: none;
+}
+/* With the card folded away, the step, its hazards and the last feedback stay on screen. */
+.ws-full-step {
+  position: absolute;
+  bottom: 62px;
+  left: 50%;
+  z-index: 3;
+  display: grid;
+  gap: 4px;
+  width: min(560px, calc(100% - 24px));
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(13, 22, 28, 0.92);
+  color: #fff;
+  font-size: 0.88rem;
+  transform: translateX(-50%);
+}
+.ws-full-step span {
+  color: #9fb6c2;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.ws-full-step strong {
+  font-size: 1rem;
+}
+.ws-full-step em {
+  color: #ffe1a8;
+  font-style: normal;
+}
+.ws-full-step b.is-correct {
+  color: #9cf0c4;
+}
+.ws-full-step b.is-incorrect {
+  color: #ffb4a8;
+}
+@media (max-width: 900px) {
+  .ws-body.is-full {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .ws-body.is-full .ws-card {
+    max-height: 42vh;
+    max-height: 42dvh;
+  }
+}
