@@ -22,6 +22,8 @@ import { cue, setSoundEnabled, soundEnabled } from "../../procedure/sensory";
 import { useLocale } from "../../i18n/LocaleProvider";
 import type { MessageKey } from "../../i18n/messages";
 import { ScenePlayer, type SceneEffect } from "./ScenePlayer";
+import { useFloatingPanel } from "./useFloatingPanel";
+import { useFullscreen } from "./useFullscreen";
 import { useVrSupport } from "./vr/useVrSession";
 import type { VrCard } from "./vr/VrStage";
 import "../../styles/workspace.css";
@@ -78,6 +80,33 @@ export type ProcedureWorkspaceProps = {
   footer: ReactNode;
 };
 
+type CardLayout = "beside" | "floating" | "hidden";
+const CARD_LAYOUT_KEY = "opedu.workshop.cardLayout";
+
+function storedCardLayout(): CardLayout {
+  try {
+    const value = localStorage.getItem(CARD_LAYOUT_KEY);
+    if (value === "beside" || value === "floating" || value === "hidden") return value;
+  } catch {
+    // Storage unavailable: use the default.
+  }
+  return "floating";
+}
+
+/** Wide enough for the card to float over the scene without covering most of it. */
+function useWideScreen() {
+  const query = "(min-width: 901px)";
+  const [wide, setWide] = useState(() => window.matchMedia?.(query).matches ?? true);
+  useEffect(() => {
+    const list = window.matchMedia?.(query);
+    if (!list) return;
+    const update = () => setWide(list.matches);
+    list.addEventListener?.("change", update);
+    return () => list.removeEventListener?.("change", update);
+  }, []);
+  return wide;
+}
+
 function Clock({ startedAt }: { startedAt: string }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -127,6 +156,42 @@ export function ProcedureWorkspace({
   // without one sees why it is not there.
   const vrSupport = useVrSupport(Boolean(modes));
   const [vrRequest, setVrRequest] = useState(0);
+  // Full screen takes the scene and the step card together: the card carries the instructions,
+  // hazards and feedback, so it can be folded away but never lost.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const fullscreenButtonRef = useRef<HTMLButtonElement>(null);
+  const fullscreen = useFullscreen(bodyRef);
+  // In full screen the card sits beside the scene, floats over it like a stream's chat, or is
+  // hidden behind a one-line strip. Floating needs room, so phones keep beside or hidden.
+  const wide = useWideScreen();
+  const [cardLayout, setCardLayout] = useState<CardLayout>(storedCardLayout);
+  const [folded, setFolded] = useState(false);
+  const layout: CardLayout = !fullscreen.active
+    ? "beside"
+    : cardLayout === "floating" && !wide
+      ? "beside"
+      : cardLayout;
+  const panel = useFloatingPanel(bodyRef, layout === "floating");
+  const chooseLayout = (value: CardLayout) => {
+    setCardLayout(value);
+    setFolded(false);
+    try {
+      localStorage.setItem(CARD_LAYOUT_KEY, value);
+    } catch {
+      // Not remembered this time; nothing else depends on it.
+    }
+  };
+  const wasFull = useRef(false);
+  useEffect(() => {
+    if (fullscreen.active) {
+      wasFull.current = true;
+    } else if (wasFull.current) {
+      // Back on the page: focus returns to the button that was used.
+      wasFull.current = false;
+      setFolded(false);
+      fullscreenButtonRef.current?.focus();
+    }
+  }, [fullscreen.active]);
   const threeDAvailable = modes?.some((item) => item.mode === "desktop_3d" && item.available);
   const vrNote =
     vrSupport === "ready"
@@ -369,8 +434,58 @@ export function ProcedureWorkspace({
         </details>
       ) : null}
 
-      <div className="ws-body">
+      <div
+        ref={bodyRef}
+        className={`ws-body${fullscreen.active ? " is-full" : ""}${
+          fullscreen.state === "pinned" ? " is-pinned" : ""
+        }${layout === "hidden" ? " is-card-hidden" : ""}${
+          layout === "floating" ? " is-card-floating" : ""
+        }`}
+      >
         <div className="ws-stage">
+          {mode !== "accessible_2d" || fullscreen.active ? (
+            <div className="ws-full-controls">
+              <button
+                ref={fullscreenButtonRef}
+                type="button"
+                aria-pressed={fullscreen.active}
+                onClick={() => void (fullscreen.active ? fullscreen.exit() : fullscreen.enter())}
+              >
+                {fullscreen.active ? t("ws.exitFullScreen") : t("ws.fullScreen")}
+              </button>
+              {fullscreen.active ? (
+                <div className="ws-layout-choice" role="group" aria-label={t("ws.stepsLayout")}>
+                  <span aria-hidden="true">{t("ws.stepsLayout")}</span>
+                  {(["beside", "floating", "hidden"] as const)
+                    .filter((value) => value !== "floating" || wide)
+                    .map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={layout === value}
+                        onClick={() => chooseLayout(value)}
+                      >
+                        {t(`ws.layout.${value}` as MessageKey)}
+                      </button>
+                    ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          {layout === "hidden" || (layout === "floating" && folded) ? (
+            <div className="ws-full-step" role="status" aria-live="polite">
+              <span>{vrCard.heading}</span>
+              <strong>{vrCard.title}</strong>
+              {vrCard.hazards?.map((hazard) => (
+                <em key={hazard}>⚠ {hazard}</em>
+              ))}
+              {vrCard.feedback?.text ? (
+                <b className={vrCard.feedback.correct ? "is-correct" : "is-incorrect"}>
+                  {vrCard.feedback.text}
+                </b>
+              ) : null}
+            </div>
+          ) : null}
           {customStage ??
             (usesScene ? (
               <ScenePlayer
@@ -394,7 +509,53 @@ export function ProcedureWorkspace({
           {status}
         </div>
 
-        <aside className="ws-card" aria-live="polite">
+        <aside
+          className={`ws-card${layout === "floating" ? " is-floating" : ""}${
+            layout === "floating" && folded ? " is-folded" : ""
+          }`}
+          aria-live="polite"
+          style={
+            layout === "floating" && panel.rect
+              ? {
+                  left: panel.rect.left,
+                  top: panel.rect.top,
+                  width: panel.rect.width,
+                  height: folded ? undefined : panel.rect.height,
+                }
+              : undefined
+          }
+        >
+          {layout === "floating" ? (
+            <div
+              className="ws-card-bar"
+              onDoubleClick={panel.reset}
+              {...{
+                onPointerDown: panel.moveHandle.onPointerDown,
+                onPointerMove: panel.moveHandle.onPointerMove,
+                onPointerUp: panel.moveHandle.onPointerUp,
+                onPointerCancel: panel.moveHandle.onPointerCancel,
+              }}
+            >
+              <span
+                className="ws-card-grip"
+                role="button"
+                tabIndex={0}
+                aria-label={t("ws.movePanel")}
+                title={t("ws.movePanel")}
+                onKeyDown={panel.moveHandle.onKeyDown}
+              >
+                ⠿
+              </span>
+              <span className="ws-card-bar-title">{vrCard.heading}</span>
+              <button
+                type="button"
+                aria-expanded={!folded}
+                onClick={() => setFolded((value) => !value)}
+              >
+                {folded ? t("ws.unfoldPanel") : t("ws.foldPanel")}
+              </button>
+            </div>
+          ) : null}
           {done ? (
             <>
               <div className="ws-step-count">{t("ws.allDone")}</div>
@@ -495,6 +656,16 @@ export function ProcedureWorkspace({
           ) : null}
 
           <div className="ws-footer">{footer}</div>
+          {layout === "floating" && !folded ? (
+            <span
+              className="ws-card-resize"
+              role="button"
+              tabIndex={0}
+              aria-label={t("ws.resizePanel")}
+              title={t("ws.resizePanel")}
+              {...panel.resizeHandle}
+            />
+          ) : null}
         </aside>
       </div>
     </section>

@@ -156,6 +156,18 @@ export const fr: Partial<Record<MessageKey, string>> = {
     "Aucun casque de RV dans ce navigateur. Ouvrez cette page dans le navigateur du casque.",
   "ws.vrNeedsHttps": "La RV nécessite cette page en HTTPS.",
   "ws.vrChecking": "Recherche d'un casque…",
+  "ws.fullScreen": "Plein écran",
+  "ws.exitFullScreen": "Quitter le plein écran",
+  "ws.stepsLayout": "Étapes :",
+  "ws.layout.beside": "À côté",
+  "ws.layout.floating": "Flottantes",
+  "ws.layout.hidden": "Masquées",
+  "ws.movePanel":
+    "Déplacer le panneau des étapes : faites-le glisser ou utilisez les flèches. Double-cliquez pour le remettre en place.",
+  "ws.resizePanel":
+    "Redimensionner le panneau des étapes : faites glisser le coin ou utilisez les flèches.",
+  "ws.foldPanel": "Réduire",
+  "ws.unfoldPanel": "Déplier",
   "ws.recommended": "recommandé",
   "ws.withGuidance": "Avec guidage",
   "ws.withoutGuidance": "Sans guidage",

@@ -210,6 +210,30 @@ function Spark({ position, reducedMotion }: { position: Vec3; reducedMotion: boo
   );
 }
 
+/**
+ * How much further back the camera stands so the whole bench fits. Portrait phones, especially
+ * in full screen, are far narrower than the view the scenes are composed for.
+ */
+function useViewFit() {
+  const { width, height } = useThree((state) => state.size);
+  const aspect = width > 0 && height > 0 ? width / height : 1.6;
+  return aspect < 1.3 ? Math.min(2, 1.3 / aspect) : 1;
+}
+
+function FittedOrbitControls() {
+  const fit = useViewFit();
+  return (
+    <OrbitControls
+      makeDefault
+      enablePan={false}
+      minDistance={4.5}
+      maxDistance={15 * fit}
+      maxPolarAngle={Math.PI / 2.15}
+      target={[0, 0.3, 0]}
+    />
+  );
+}
+
 function CameraRig({
   azimuth,
   distance,
@@ -220,6 +244,7 @@ function CameraRig({
   floor: boolean;
 }) {
   const { camera, get } = useThree();
+  const fit = useViewFit();
   // A VR session leaves the headset's field of view on the camera; restore the desktop one.
   useEffect(() => {
     if (!(camera instanceof PerspectiveCamera)) return;
@@ -230,11 +255,11 @@ function CameraRig({
     camera.updateProjectionMatrix();
   }, [camera, get]);
   useEffect(() => {
-    const radius = (floor ? 8.4 : 7.6) * distance;
-    const height = (floor ? 6.2 : 5.0) * distance;
+    const radius = (floor ? 8.4 : 7.6) * distance * fit;
+    const height = (floor ? 6.2 : 5.0) * distance * fit;
     camera.position.set(Math.sin(azimuth) * radius, height, Math.cos(azimuth) * radius);
     camera.lookAt(0, 0.3, 0);
-  }, [camera, azimuth, distance, floor]);
+  }, [camera, azimuth, distance, floor, fit]);
   return null;
 }
 
@@ -484,16 +509,7 @@ export function ScenePlayer({
               </BenchGroup>
             </VrSpace>
 
-            {arPose || vr.presenting ? null : (
-              <OrbitControls
-                makeDefault
-                enablePan={false}
-                minDistance={4.5}
-                maxDistance={15}
-                maxPolarAngle={Math.PI / 2.15}
-                target={[0, 0.3, 0]}
-              />
-            )}
+            {arPose || vr.presenting ? null : <FittedOrbitControls />}
           </VrPresentingContext.Provider>
         </Canvas>
       </div>
