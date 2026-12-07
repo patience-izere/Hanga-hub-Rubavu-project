@@ -145,6 +145,19 @@ describe("scene", () => {
     expect(built.props).toHaveLength(4);
     expect(Object.values(built.bindings)).toContainEqual({ action: "set_amps" });
   });
+
+  it("lays out only the prompted step's answers when there is one", () => {
+    const question = step("which", "pick_a", {
+      choices: [
+        { action_code: "pick_a", label: "A" },
+        { action_code: "pick_b", label: "B" },
+        { action_code: "pick_c", label: "C" },
+      ],
+    });
+    const built = fallbackScene([...steps, question], question);
+    expect(built.props.map((prop) => prop.label)).toEqual(["A", "B", "C"]);
+    expect(fallbackScene([...steps, question]).props).toHaveLength(4 + 3);
+  });
 });
 
 describe("practiceStreak", () => {

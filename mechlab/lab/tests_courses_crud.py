@@ -59,6 +59,7 @@ class LoadedContentTests(TestCase):
                 "automotive-electrical-foundations": "public",
                 "electrical-installation-foundations": "account",
                 "workshop-safety-essentials": "public",
+                "physics-senior-2-and-4": "public",
             },
         )
         detail = client.get("/api/v1/courses/automotive-electrical-foundations/").json()

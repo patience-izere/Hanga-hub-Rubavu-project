@@ -205,7 +205,10 @@ export function ProcedureWorkspace({
   const currentStep = steps.find((step) => !completedCodes.includes(step.code)) ?? null;
   const done = steps.length > 0 && !currentStep;
   const prompted = !independent && !free;
-  const activeScene = useMemo(() => scene ?? fallbackScene(steps), [scene, steps]);
+  const activeScene = useMemo(
+    () => scene ?? fallbackScene(steps, prompted ? currentStep : null),
+    [scene, steps, prompted, currentStep],
+  );
   const completedActions = useMemo(
     () => completedActionCodes(steps, completedCodes),
     [steps, completedCodes],
