@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import type { Consequence, ProcedureStep, RendererMode, SceneDefinition } from "../../api/learning";
@@ -22,6 +22,7 @@ import { cue, setSoundEnabled, soundEnabled } from "../../procedure/sensory";
 import { useLocale } from "../../i18n/LocaleProvider";
 import type { MessageKey } from "../../i18n/messages";
 import { ScenePlayer, type SceneEffect } from "./ScenePlayer";
+import { useVrSupport } from "./vr/useVrSession";
 import type { VrCard } from "./vr/VrStage";
 import "../../styles/workspace.css";
 
@@ -122,6 +123,19 @@ export function ProcedureWorkspace({
 }: ProcedureWorkspaceProps) {
   const { t } = useLocale();
   const [sound, setSound] = useState(soundEnabled);
+  // VR is offered beside the other views, so a learner with a headset sees the choice and one
+  // without one sees why it is not there.
+  const vrSupport = useVrSupport(Boolean(modes));
+  const [vrRequest, setVrRequest] = useState(0);
+  const threeDAvailable = modes?.some((item) => item.mode === "desktop_3d" && item.available);
+  const vrNote =
+    vrSupport === "ready"
+      ? t("ws.modeNote.vr")
+      : vrSupport === "insecure"
+        ? t("ws.vrNeedsHttps")
+        : vrSupport === "checking"
+          ? t("ws.vrChecking")
+          : t("ws.vrNotHere");
   const free = sequence === "free";
   const currentStep = steps.find((step) => !completedCodes.includes(step.code)) ?? null;
   const done = steps.length > 0 && !currentStep;
@@ -302,19 +316,34 @@ export function ProcedureWorkspace({
           {modes ? (
             <div className="ws-setting-group" role="group" aria-label="How to practise">
               {modes.map((item) => (
-                <button
-                  key={item.mode}
-                  type="button"
-                  aria-pressed={mode === item.mode}
-                  disabled={!item.available}
-                  onClick={() => onModeChange?.(item.mode)}
-                >
-                  <strong>
-                    {t(modeLabel(item.mode))}
-                    {item.recommended ? ` · ${t("ws.recommended")}` : ""}
-                  </strong>
-                  <small>{item.available ? t(modeNote(item.mode)) : t("ws.notAvailable")}</small>
-                </button>
+                <Fragment key={item.mode}>
+                  <button
+                    type="button"
+                    aria-pressed={mode === item.mode}
+                    disabled={!item.available}
+                    onClick={() => onModeChange?.(item.mode)}
+                  >
+                    <strong>
+                      {t(modeLabel(item.mode))}
+                      {item.recommended ? ` · ${t("ws.recommended")}` : ""}
+                    </strong>
+                    <small>{item.available ? t(modeNote(item.mode)) : t("ws.notAvailable")}</small>
+                  </button>
+                  {item.mode === "desktop_3d" ? (
+                    <button
+                      type="button"
+                      className="ws-setting-vr"
+                      disabled={vrSupport !== "ready" || !threeDAvailable}
+                      onClick={() => {
+                        if (mode !== "desktop_3d") onModeChange?.("desktop_3d");
+                        setVrRequest(performance.now());
+                      }}
+                    >
+                      <strong>{t("ws.mode.vr")}</strong>
+                      <small>{vrNote}</small>
+                    </button>
+                  ) : null}
+                </Fragment>
               ))}
             </div>
           ) : null}
@@ -353,6 +382,7 @@ export function ProcedureWorkspace({
                 onAction={(action) => onAction(action, "scene")}
                 effect={sceneEffect}
                 vrCard={vrCard}
+                vrRequest={vrRequest}
               />
             ) : (
               <div className="ws-simple" role="region" aria-label="Accessible lesson">

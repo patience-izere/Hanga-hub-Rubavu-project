@@ -148,6 +148,12 @@ export const sw: Partial<Record<MessageKey, string>> = {
   "ws.modeNote.marker_ar": "Benchi linasimama juu ya alama iliyochapishwa kwenye kamera yako.",
   "ws.modeNote.markerless_ar": "Weka mwongozo juu ya sehemu halisi kwa simu inayoweza.",
   "ws.notAvailable": "Haipatikani kwenye kifaa hiki.",
+  "ws.mode.vr": "Kifaa cha VR",
+  "ws.modeNote.vr": "Ingia kwenye karakana ya 3D ukiwa umevaa kifaa.",
+  "ws.vrNotHere":
+    "Hakuna kifaa cha VR kwenye kivinjari hiki. Fungua ukurasa huu kwenye kivinjari cha kifaa chenyewe.",
+  "ws.vrNeedsHttps": "VR inahitaji ukurasa huu uwe kwenye HTTPS.",
+  "ws.vrChecking": "Inatafuta kifaa…",
   "ws.recommended": "inapendekezwa",
   "ws.withGuidance": "Kwa mwongozo",
   "ws.withoutGuidance": "Bila mwongozo",

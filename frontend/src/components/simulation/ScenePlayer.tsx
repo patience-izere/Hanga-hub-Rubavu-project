@@ -48,6 +48,11 @@ export type ScenePlayerProps = {
    * Without one, the card is made from the steps and the action the learner is pointed to.
    */
   vrCard?: VrCard | null;
+  /**
+   * When the learner chose "VR headset" in the View menu, as `performance.now()`: enter VR then.
+   * Only a fresh request counts, so a scene shown again later does not jump into the headset.
+   */
+  vrRequest?: number;
 };
 
 const VR_HOW_TO = "Point with a controller or your hand, then pull the trigger or pinch.";
@@ -244,6 +249,7 @@ export function ScenePlayer({
   overlay = false,
   arPose = null,
   vrCard = null,
+  vrRequest = 0,
 }: ScenePlayerProps) {
   const [heldTool, setHeldTool] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -258,6 +264,13 @@ export function ScenePlayer({
   // VR is offered for the full 3D view, never over a camera image.
   const vr = useVrSession(!overlay && !arPose);
   const placement = useMemo(() => vrPlacement(scene), [scene]);
+  const { enter: enterVr } = vr;
+  const handledVrRequest = useRef(0);
+  useEffect(() => {
+    if (vrRequest <= handledVrRequest.current) return;
+    handledVrRequest.current = vrRequest;
+    if (performance.now() - vrRequest < 4000) void enterVr();
+  }, [vrRequest, enterVr]);
   // Callers build a new Set on every render; key it by content so holding a tool, the prop
   // state and the highlights only change when the procedure actually moves on.
   const completedKey = [...completedInput].sort().join("|");

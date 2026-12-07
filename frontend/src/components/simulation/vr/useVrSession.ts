@@ -37,6 +37,43 @@ export async function detectVrSupport(): Promise<Exclude<VrSupport, "checking">>
   }
 }
 
+/**
+ * Whether this browser can show VR, kept current: a headset is often switched on or plugged in
+ * after the page has loaded, so it checks again whenever the browser reports a device change.
+ */
+export function useVrSupport(enabled = true): VrSupport {
+  const [support, setSupport] = useState<VrSupport>("checking");
+  useEffect(() => {
+    if (!enabled) return;
+    let current = true;
+    const check = () =>
+      void detectVrSupport().then((result) => {
+        if (current) setSupport(result);
+      });
+    check();
+    const xr = xrSystem();
+    xr?.addEventListener?.("devicechange", check);
+    return () => {
+      current = false;
+      xr?.removeEventListener?.("devicechange", check);
+    };
+  }, [enabled]);
+  return support;
+}
+
+/** Waits for the 3D canvas, which mounts a moment after a learner switches to it. */
+function whenReady<T>(read: () => T | null, timeout = 3000): Promise<T | null> {
+  return new Promise((resolve) => {
+    const started = performance.now();
+    const poll = () => {
+      const value = read();
+      if (value || performance.now() - started > timeout) resolve(value);
+      else requestAnimationFrame(poll);
+    };
+    poll();
+  });
+}
+
 export type VrSession = {
   support: VrSupport;
   presenting: boolean;
@@ -55,29 +92,12 @@ export type VrSession = {
  * headset's frame loop by itself while the session runs.
  */
 export function useVrSession(enabled = true): VrSession {
-  const [support, setSupport] = useState<VrSupport>("checking");
+  const support = useVrSupport(enabled);
   const [presenting, setPresenting] = useState(false);
   const [floorOrigin, setFloorOrigin] = useState(true);
   const [error, setError] = useState("");
   const glRef = useRef<WebGLRenderer | null>(null);
   const sessionRef = useRef<XrSessionLike | null>(null);
-
-  // A headset is often plugged in after the page has loaded: check again when devices change.
-  useEffect(() => {
-    if (!enabled) return;
-    let current = true;
-    const check = () =>
-      void detectVrSupport().then((result) => {
-        if (current) setSupport(result);
-      });
-    check();
-    const xr = xrSystem();
-    xr?.addEventListener?.("devicechange", check);
-    return () => {
-      current = false;
-      xr?.removeEventListener?.("devicechange", check);
-    };
-  }, [enabled]);
 
   // Leaving the page or the 3D view ends the session, so the headset is not left on a frozen frame.
   useEffect(() => () => void sessionRef.current?.end().catch(() => undefined), []);
@@ -88,7 +108,9 @@ export function useVrSession(enabled = true): VrSession {
 
   const enter = useCallback(async () => {
     const xr = xrSystem();
-    const gl = glRef.current;
+    // Chosen from the View menu, VR may be asked for before the 3D canvas exists. The browser
+    // still counts the tap as the learner's for a few seconds, which is ample.
+    const gl = await whenReady(() => glRef.current);
     if (!xr || !gl || sessionRef.current) return;
     setError("");
     try {
