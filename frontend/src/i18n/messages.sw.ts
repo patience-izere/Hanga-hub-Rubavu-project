@@ -156,8 +156,16 @@ export const sw: Partial<Record<MessageKey, string>> = {
   "ws.vrChecking": "Inatafuta kifaa…",
   "ws.fullScreen": "Skrini nzima",
   "ws.exitFullScreen": "Toka kwenye skrini nzima",
-  "ws.hideSteps": "Ficha hatua",
-  "ws.showSteps": "Onyesha hatua",
+  "ws.stepsLayout": "Hatua:",
+  "ws.layout.beside": "Pembeni",
+  "ws.layout.floating": "Inayoelea",
+  "ws.layout.hidden": "Zimefichwa",
+  "ws.movePanel":
+    "Sogeza paneli ya hatua: iburute, au tumia vitufe vya mishale. Bofya mara mbili kuirudisha.",
+  "ws.resizePanel":
+    "Badilisha ukubwa wa paneli ya hatua: buruta kona, au tumia vitufe vya mishale.",
+  "ws.foldPanel": "Kunja",
+  "ws.unfoldPanel": "Kunjua",
   "ws.recommended": "inapendekezwa",
   "ws.withGuidance": "Kwa mwongozo",
   "ws.withoutGuidance": "Bila mwongozo",
