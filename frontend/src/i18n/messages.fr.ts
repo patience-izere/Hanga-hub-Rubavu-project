@@ -150,6 +150,12 @@ export const fr: Partial<Record<MessageKey, string>> = {
   "ws.modeNote.markerless_ar":
     "Placez le guidage sur une vraie surface avec un téléphone compatible.",
   "ws.notAvailable": "Non disponible sur cet appareil.",
+  "ws.mode.vr": "Casque de réalité virtuelle",
+  "ws.modeNote.vr": "Entrez dans l'atelier 3D avec le casque.",
+  "ws.vrNotHere":
+    "Aucun casque de RV dans ce navigateur. Ouvrez cette page dans le navigateur du casque.",
+  "ws.vrNeedsHttps": "La RV nécessite cette page en HTTPS.",
+  "ws.vrChecking": "Recherche d'un casque…",
   "ws.recommended": "recommandé",
   "ws.withGuidance": "Avec guidage",
   "ws.withoutGuidance": "Sans guidage",
