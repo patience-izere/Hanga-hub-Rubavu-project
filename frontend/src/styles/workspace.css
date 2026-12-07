@@ -673,6 +673,7 @@
   outline-offset: 2px;
 }
 .ws-body.is-full {
+  position: relative;
   box-sizing: border-box;
   width: 100vw;
   height: 100vh;
@@ -695,6 +696,8 @@
 .ws-body.is-full .ws-stage {
   position: relative;
   top: auto;
+  /* Keep the scene's own labels inside the scene, so the floating card covers them. */
+  isolation: isolate;
   height: 100%;
   min-height: 0;
 }
@@ -752,6 +755,122 @@
 .ws-full-step b.is-incorrect {
   color: #ffb4a8;
 }
+/* The layout choice beside "Exit full screen": Beside · Floating · Hidden. */
+.ws-layout-choice {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  background: rgba(13, 22, 28, 0.88);
+  color: #c9d6dc;
+  font-size: 0.85rem;
+}
+.ws-layout-choice span {
+  padding: 0 6px;
+}
+.ws-full-controls .ws-layout-choice button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+}
+.ws-full-controls .ws-layout-choice button[aria-pressed="true"] {
+  border-color: #7fd8ff;
+  background: rgba(127, 216, 255, 0.16);
+}
+
+/* Floating: the card hovers over the scene like a stream's chat; drag it by its bar. */
+.ws-body.is-full.is-card-floating {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ws-card.is-floating {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  max-height: none;
+  overflow: auto;
+  padding-top: 0;
+  border-color: rgba(127, 216, 255, 0.35);
+  /* Nearly solid, so safety instructions keep their contrast over a busy scene. */
+  background: var(--paper);
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(8px);
+}
+.ws-card-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 calc(-1 * clamp(16px, 2vw, 24px));
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+.ws-card-grip {
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: grab;
+}
+.ws-card-bar-title {
+  flex: 1;
+  overflow: hidden;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-card-bar button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ws-card.is-folded {
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.ws-card.is-folded .ws-card-bar {
+  border-bottom: 0;
+}
+.ws-card.is-folded > :not(.ws-card-bar) {
+  display: none;
+}
+.ws-card-resize {
+  position: sticky;
+  bottom: 0;
+  justify-self: end;
+  width: 22px;
+  height: 22px;
+  margin: -14px calc(-1 * clamp(16px, 2vw, 24px) + 2px) -10px 0;
+  border-radius: 4px;
+  background: linear-gradient(135deg, transparent 50%, rgba(127, 216, 255, 0.85) 50%);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.ws-card-grip:focus-visible,
+.ws-card-resize:focus-visible,
+.ws-card-bar button:focus-visible {
+  outline: 3px solid var(--lime);
+  outline-offset: 2px;
+}
+
 @media (max-width: 900px) {
   .ws-body.is-full {
     grid-template-columns: 1fr;
