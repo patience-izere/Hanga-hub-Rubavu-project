@@ -12,6 +12,8 @@ reuses existing props needs no new code.
 
 from __future__ import annotations
 
+from lab.physics_content import PHYSICS_COURSE, PHYSICS_COURSE_DETAILS
+
 PPE_BEFORE_BATTERY = {
     "effect": "hazard",
     "message": (
@@ -2173,4 +2175,5 @@ BUILTIN_COURSE_DETAILS = {
         ],
         "prerequisites": ["Workshop Safety Essentials, or equivalent safety training."],
     },
+    PHYSICS_COURSE["slug"]: PHYSICS_COURSE_DETAILS,
 }
