@@ -317,9 +317,15 @@ export function ScenePlayer({
   useEffect(() => setHeldTool(null), [completedActions]);
 
   const state = useMemo(() => sceneState(scene, completedActions), [scene, completedActions]);
+  // A step that asks the learner to choose is a question: lighting up the right part would
+  // give the answer away. Steps with one action keep their guiding ring.
+  const guidedAction = useMemo(() => {
+    const step = currentAction ? steps.find((item) => item.action_code === currentAction) : null;
+    return (step?.choices?.length ?? 0) > 1 ? null : currentAction;
+  }, [steps, currentAction]);
   const highlight = useMemo(
-    () => highlightFor(scene, currentAction, heldTool, completedActions),
-    [scene, currentAction, heldTool, completedActions],
+    () => highlightFor(scene, guidedAction, heldTool, completedActions),
+    [scene, guidedAction, heldTool, completedActions],
   );
   const heldPart = useMemo(
     () =>
