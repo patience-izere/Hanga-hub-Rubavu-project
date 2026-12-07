@@ -40,7 +40,12 @@ from lab.models import (
     StepTolerance,
     Tool,
 )
+from lab.physics_content import PHYSICS_COURSE
 from lab.scenario_snapshots import build_scenario_definition
+
+# Courses described entirely as data. Each can be loaded on its own, so a deploy adds a new one to
+# a server that already has the others without touching them.
+DATA_COURSES = {spec["slug"]: spec for spec in (ELECTRICAL_COURSE, PHYSICS_COURSE)}
 
 
 class Command(BaseCommand):
@@ -59,8 +64,27 @@ class Command(BaseCommand):
                 "accounts, classes or assignments. Safe to run on production on every deploy."
             ),
         )
+        parser.add_argument(
+            "--course",
+            choices=sorted(DATA_COURSES),
+            help="With --content-only, load just this course.",
+        )
 
     def handle(self, *args, **options):
+        if options["content_only"] and options.get("course"):
+            school = open_school()
+            self._seed_course(
+                school,
+                DATA_COURSES[options["course"]],
+                manifest=self._asset_manifest(school),
+                grading_policy=self._grading_policy(),
+                author=self._curriculum_author(),
+                learner=None,
+                instructor=None,
+            )
+            self._fill_catalogue_details()
+            self.stdout.write(self.style.SUCCESS(f"{options['course']} is ready."))
+            return
         if options["content_only"]:
             school = open_school()
             administrator = self._curriculum_author()
@@ -163,6 +187,69 @@ class Command(BaseCommand):
             author.set_unusable_password()
             author.save(update_fields=["password"])
         return author
+
+    @staticmethod
+    def _grading_policy():
+        """The published grading policy every built-in practical uses."""
+
+        policy, _ = GradingPolicy.objects.update_or_create(
+            code="standard-deterministic",
+            version=1,
+            defaults={
+                "name": "Standard deterministic practical assessment",
+                "algorithm": GradingPolicy.BASE_MINUS_EVENT_PENALTIES_V1,
+                "base_score": 100,
+                "pass_threshold": 80,
+                "incorrect_action_penalty": 5,
+                "safety_critical_penalty": 15,
+                "requires_review_on_safety_error": False,
+                "rules": {
+                    "algorithm": "base-minus-event-penalties",
+                    "minimumScore": 0,
+                },
+                "status": GradingPolicy.Status.PUBLISHED,
+                "published_at": datetime(2026, 1, 8, tzinfo=UTC),
+            },
+        )
+        return policy
+
+    @staticmethod
+    def _asset_manifest(school):
+        """The procedural (code-drawn) asset manifest shared by the built-in courses."""
+
+        return {
+            "format": "opedu-asset-package/v2",
+            "schemaVersion": "2",
+            "curriculumOwner": school.name,
+            "license": "LicenseRef-OPedu-Prototype",
+            "renderer": "procedural-r3f",
+            "files": [],
+            "licenseStatus": "prototype-generated-geometry",
+            "qualityTiers": {
+                "low": {
+                    "maximumBytes": 2_000_000,
+                    "maximumTextureDimension": 1024,
+                    "maximumTriangles": 50_000,
+                    "maximumDrawCalls": 40,
+                    "maximumMaterials": 16,
+                },
+                "medium": {
+                    "maximumBytes": 5_000_000,
+                    "maximumTextureDimension": 2048,
+                    "maximumTriangles": 100_000,
+                    "maximumDrawCalls": 70,
+                    "maximumMaterials": 24,
+                },
+                "high": {
+                    "maximumBytes": 12_000_000,
+                    "maximumTextureDimension": 2048,
+                    "maximumTriangles": 180_000,
+                    "maximumDrawCalls": 100,
+                    "maximumMaterials": 32,
+                },
+            },
+            "productionReplacementRequired": True,
+        }
 
     def _load_content(self, school, administrator, *, learner, instructor):
         """Courses, lessons and published practicals. Assigns them only when given a learner."""
@@ -460,58 +547,8 @@ class Command(BaseCommand):
                 "points_penalty": 2,
             },
         )
-        grading_policy, _ = GradingPolicy.objects.update_or_create(
-            code="standard-deterministic",
-            version=1,
-            defaults={
-                "name": "Standard deterministic practical assessment",
-                "algorithm": GradingPolicy.BASE_MINUS_EVENT_PENALTIES_V1,
-                "base_score": 100,
-                "pass_threshold": 80,
-                "incorrect_action_penalty": 5,
-                "safety_critical_penalty": 15,
-                "requires_review_on_safety_error": False,
-                "rules": {
-                    "algorithm": "base-minus-event-penalties",
-                    "minimumScore": 0,
-                },
-                "status": GradingPolicy.Status.PUBLISHED,
-                "published_at": datetime(2026, 1, 8, tzinfo=UTC),
-            },
-        )
-        asset_manifest = {
-            "format": "opedu-asset-package/v2",
-            "schemaVersion": "2",
-            "curriculumOwner": school.name,
-            "license": "LicenseRef-OPedu-Prototype",
-            "renderer": "procedural-r3f",
-            "files": [],
-            "licenseStatus": "prototype-generated-geometry",
-            "qualityTiers": {
-                "low": {
-                    "maximumBytes": 2_000_000,
-                    "maximumTextureDimension": 1024,
-                    "maximumTriangles": 50_000,
-                    "maximumDrawCalls": 40,
-                    "maximumMaterials": 16,
-                },
-                "medium": {
-                    "maximumBytes": 5_000_000,
-                    "maximumTextureDimension": 2048,
-                    "maximumTriangles": 100_000,
-                    "maximumDrawCalls": 70,
-                    "maximumMaterials": 24,
-                },
-                "high": {
-                    "maximumBytes": 12_000_000,
-                    "maximumTextureDimension": 2048,
-                    "maximumTriangles": 180_000,
-                    "maximumDrawCalls": 100,
-                    "maximumMaterials": 32,
-                },
-            },
-            "productionReplacementRequired": True,
-        }
+        grading_policy = self._grading_policy()
+        asset_manifest = self._asset_manifest(school)
         # Create-only: a published package is immutable, so re-seeding an older database keeps
         # the manifest it was published with.
         asset_package, _ = AssetPackage.objects.get_or_create(
@@ -627,22 +664,27 @@ class Command(BaseCommand):
             instructor=instructor,
         )
 
-        self._seed_course(
-            school,
-            ELECTRICAL_COURSE,
-            manifest=asset_manifest,
-            grading_policy=grading_policy,
-            author=administrator,
-            learner=learner,
-            instructor=instructor,
-        )
+        for spec in DATA_COURSES.values():
+            self._seed_course(
+                school,
+                spec,
+                manifest=asset_manifest,
+                grading_policy=grading_policy,
+                author=administrator,
+                learner=learner,
+                instructor=instructor,
+            )
+        self._fill_catalogue_details()
+        return assignment
 
-        # Catalogue details for the public Courses page, kept once a course has been edited.
+    @staticmethod
+    def _fill_catalogue_details():
+        """Catalogue details for the public Courses page, kept once a course has been edited."""
+
         for course_record in Course.objects.filter(slug__in=BUILTIN_COURSE_DETAILS, summary=""):
             for field, value in BUILTIN_COURSE_DETAILS[course_record.slug].items():
                 setattr(course_record, field, value)
             course_record.save()
-        return assignment
 
     def _publish_scenario(self, lesson, spec, *, grading_policy, asset_package, author):
         """Publish a lesson's practical from its authoring rows plus the spec's extras.
@@ -754,7 +796,11 @@ class Command(BaseCommand):
         return scenario
 
     def _seed_course(self, school, spec, *, manifest, grading_policy, author, learner, instructor):
-        """A whole course from data: program, module, competencies, assets and lessons."""
+        """A whole course from data: program, modules, competencies, assets and lessons.
+
+        ``spec`` has either one ``module`` with ``lessons``, or ``modules``, each with its own
+        ``lessons``, in teaching order.
+        """
 
         program, _ = Program.objects.update_or_create(
             school=school,
@@ -772,11 +818,6 @@ class Command(BaseCommand):
                 "is_published": True,
                 "access": Course.Access.ACCOUNT,
             },
-        )
-        module, _ = Module.objects.update_or_create(
-            course=course,
-            code=spec["module"]["code"],
-            defaults={"title": spec["module"]["title"], "order": 1, "is_published": True},
         )
         for code, values in spec["competencies"].items():
             Competency.objects.update_or_create(
@@ -800,14 +841,26 @@ class Command(BaseCommand):
                 "published_at": datetime(2026, 1, 9, tzinfo=UTC),
             },
         )
-        for lesson_spec in spec["lessons"]:
-            self._seed_lesson(
-                course,
-                module,
-                lesson_spec,
-                grading_policy=grading_policy,
-                asset_package=package,
-                author=author,
-                learner=learner,
-                instructor=instructor,
+        modules = spec.get("modules") or [{**spec["module"], "lessons": spec["lessons"]}]
+        for order, module_spec in enumerate(modules, start=1):
+            module, _ = Module.objects.update_or_create(
+                course=course,
+                code=module_spec["code"],
+                defaults={
+                    "title": module_spec["title"],
+                    "description": module_spec.get("description", ""),
+                    "order": order,
+                    "is_published": True,
+                },
             )
+            for lesson_spec in module_spec["lessons"]:
+                self._seed_lesson(
+                    course,
+                    module,
+                    lesson_spec,
+                    grading_policy=grading_policy,
+                    asset_package=package,
+                    author=author,
+                    learner=learner,
+                    instructor=instructor,
+                )

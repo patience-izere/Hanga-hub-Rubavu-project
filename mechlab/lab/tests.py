@@ -567,8 +567,8 @@ class SeedDemoTests(TestCase):
                 stdout=output,
             )
 
-        # Automobile Technology and Electrical Installation.
-        self.assertEqual(Program.objects.count(), 2)
+        # Automobile Technology, Electrical Installation and Secondary Physics.
+        self.assertEqual(Program.objects.count(), 3)
         self.assertEqual(Cohort.objects.count(), 1)
         self.assertEqual(Enrollment.objects.count(), 1)
         self.assertEqual(LearnerProfile.objects.count(), 1)
