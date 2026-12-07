@@ -161,10 +161,16 @@ export function readingFor(steps: ProcedureStep[], stepCode: string | undefined)
 /**
  * A scene for a lesson that was authored without one: a labelled block for every action, so any
  * procedure can be practised in 3D before custom props exist for it.
+ *
+ * Given the step the learner is prompted on, only that step's options are laid out: a lesson of
+ * many multiple-choice questions would otherwise crowd the bench with every answer at once.
  */
-export function fallbackScene(steps: ProcedureStep[]): SceneDefinition {
+export function fallbackScene(
+  steps: ProcedureStep[],
+  focus: ProcedureStep | null = null,
+): SceneDefinition {
   const options = new Map<string, string>();
-  for (const step of steps) {
+  for (const step of focus ? [focus] : steps) {
     for (const option of step.choices?.length
       ? step.choices
       : [{ action_code: step.action_code, label: step.title }]) {

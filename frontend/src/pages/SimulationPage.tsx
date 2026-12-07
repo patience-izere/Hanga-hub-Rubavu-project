@@ -336,7 +336,7 @@ export function SimulationPage() {
             <ScenePlayer
               overlay
               arPose={arPose}
-              scene={sceneDefinition ?? fallbackScene(steps)}
+              scene={sceneDefinition ?? fallbackScene(steps, prompted ? currentStep : null)}
               steps={steps}
               completedActions={completedActions}
               currentAction={prompted ? (currentStep?.action_code ?? null) : null}
